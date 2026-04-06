@@ -170,3 +170,23 @@ function resetProcessedFlag() {
   );
   Logger.log("処理済みフラグをリセットしました");
 }
+
+/**
+ * スクリプトプロパティを設定する（初回セットアップ用）
+ * GASエディタから手動で1回実行する
+ * 実行前に folderId を書き換えること
+ */
+function setProperties() {
+  const props = {
+    SHIFT_FOLDER_ID: "ここにフォルダIDを貼り付け",
+    WORK_TITLE: "ここに勤務時のタイトル",
+    HOLIDAY_TITLE: "ここに休み時のタイトル",
+    // CALENDAR_ID: "primary",  // 変更する場合はコメント解除
+  };
+
+  const scriptProps = PropertiesService.getScriptProperties();
+  for (const key in props) {
+    scriptProps.setProperty(key, props[key]);
+  }
+  Logger.log("スクリプトプロパティを設定しました: " + JSON.stringify(props));
+}

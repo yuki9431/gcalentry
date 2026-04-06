@@ -7,15 +7,24 @@ const CONFIG = {
   SHIFT_FILE_NAME: "shift.txt",
 
   // Google Drive上のシフトファイルを置くフォルダID
-  // フォルダのURLが https://drive.google.com/drive/folders/XXXXX なら XXXXX の部分
-  SHIFT_FOLDER_ID: "",
+  // GASのスクリプトプロパティから取得（設定方法はREADME参照）
+  SHIFT_FOLDER_ID:
+    PropertiesService.getScriptProperties().getProperty("SHIFT_FOLDER_ID") ||
+    "",
 
   // Google Calendar のカレンダーID（"primary" = デフォルトカレンダー）
-  CALENDAR_ID: "primary",
+  // 変更する場合はスクリプトプロパティ CALENDAR_ID を設定
+  CALENDAR_ID:
+    PropertiesService.getScriptProperties().getProperty("CALENDAR_ID") ||
+    "primary",
 
-  // イベントタイトル
-  WORK_TITLE: "まゆちゃん仕事",
-  HOLIDAY_TITLE: "まゆちゃん休み",
+  // イベントタイトル（スクリプトプロパティから取得）
+  WORK_TITLE:
+    PropertiesService.getScriptProperties().getProperty("WORK_TITLE") ||
+    "仕事",
+  HOLIDAY_TITLE:
+    PropertiesService.getScriptProperties().getProperty("HOLIDAY_TITLE") ||
+    "休み",
 
   // 休みとして扱うキーワード
   HOLIDAY_KEYWORDS: ["法定休", "シフト休"],
