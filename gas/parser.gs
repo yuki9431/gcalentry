@@ -8,6 +8,7 @@
  * @returns {Array<{date: Date, type: string, startTime: string|null, endTime: string|null}>}
  */
 function parseShiftText(text) {
+  const config = getConfig();
   const lines = text.split("\n");
   const entries = [];
   const year = inferYear(text);
@@ -15,7 +16,7 @@ function parseShiftText(text) {
   const workPattern = /(\d{2})\/(\d{2})\s*\([日月火水木金土]\)\s*(\d{2}:\d{2})-(\d{2}:\d{2})/;
   const holidayPattern = new RegExp(
     "(\\d{2})/(\\d{2})\\s*\\([日月火水木金土]\\)\\s*(" +
-      CONFIG.HOLIDAY_KEYWORDS.join("|") +
+      config.HOLIDAY_KEYWORDS.join("|") +
       ")"
   );
 

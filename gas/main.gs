@@ -7,16 +7,17 @@
  * GASトリガーから定期実行される
  */
 function main() {
-  const file = getShiftFile();
+  const config = getConfig();
+  const file = getShiftFile(config);
   if (!file) {
-    Logger.log("シフトファイルが見つかりません: " + CONFIG.SHIFT_FILE_NAME);
+    Logger.log("シフトファイルが見つかりません: " + config.SHIFT_FILE_NAME);
     return;
   }
 
   // ファイルの最終更新日時をチェック
   const lastUpdated = file.getLastUpdated().getTime().toString();
   const lastProcessed = PropertiesService.getScriptProperties().getProperty(
-    CONFIG.LAST_PROCESSED_KEY
+    config.LAST_PROCESSED_KEY
   );
 
   if (lastUpdated === lastProcessed) {
@@ -34,11 +35,11 @@ function main() {
   }
 
   // カレンダーに登録
-  const result = registerEvents(entries);
+  const result = registerEvents(config, entries);
 
   // 処理済みとしてマーク
   PropertiesService.getScriptProperties().setProperty(
-    CONFIG.LAST_PROCESSED_KEY,
+    config.LAST_PROCESSED_KEY,
     lastUpdated
   );
 
@@ -49,34 +50,41 @@ function main() {
 
 /**
  * Google Driveからシフトファイルを取得する
+ * @param {Object} config
  * @returns {GoogleAppsScript.Drive.File|null}
  */
-function getShiftFile() {
-  if (CONFIG.SHIFT_FOLDER_ID) {
-    const folder = DriveApp.getFolderById(CONFIG.SHIFT_FOLDER_ID);
-    const files = folder.getFilesByName(CONFIG.SHIFT_FILE_NAME);
+function getShiftFile(config) {
+  if (config.SHIFT_FOLDER_ID) {
+    const folder = DriveApp.getFolderById(config.SHIFT_FOLDER_ID);
+    const files = folder.getFilesByName(config.SHIFT_FILE_NAME);
     return files.hasNext() ? files.next() : null;
   }
 
   // フォルダID未設定の場合はDrive全体から検索
-  const files = DriveApp.getFilesByName(CONFIG.SHIFT_FILE_NAME);
+  const files = DriveApp.getFilesByName(config.SHIFT_FILE_NAME);
   return files.hasNext() ? files.next() : null;
 }
 
 /**
  * パース済みエントリをGoogle Calendarに登録する
  * 同じ日に同じタイトルのイベントが既にある場合はスキップ
+ * @param {Object} config
  * @param {Array} entries - parseShiftTextの戻り値
  * @returns {{created: number, skipped: number}}
  */
-function registerEvents(entries) {
-  const calendar = CalendarApp.getCalendarById(CONFIG.CALENDAR_ID);
+function registerEvents(config, entries) {
+  const calendar = CalendarApp.getCalendarById(config.CALENDAR_ID);
   let created = 0;
   let skipped = 0;
 
   for (const entry of entries) {
-    const title =
-      entry.type === "work" ? CONFIG.WORK_TITLE : CONFIG.HOLIDAY_TITLE;
+    // 休みはスキップ
+    if (entry.type === "holiday") {
+      skipped++;
+      continue;
+    }
+
+    const title = config.WORK_TITLE;
 
     // 重複チェック
     if (isDuplicate(calendar, entry, title)) {
@@ -88,9 +96,8 @@ function registerEvents(entries) {
     if (entry.type === "work") {
       const start = buildDateTime(entry.date, entry.startTime);
       const end = buildDateTime(entry.date, entry.endTime);
-      calendar.createEvent(title, start, end);
-    } else {
-      calendar.createAllDayEvent(title, entry.date);
+      const event = calendar.createEvent(title, start, end);
+      event.setColor(CalendarApp.EventColor.BLUE);
     }
 
     Logger.log("登録: " + formatDate(entry.date) + " " + title);
@@ -162,11 +169,40 @@ function setupTrigger() {
 }
 
 /**
+ * 指定タイトルのイベントを一括削除する
+ * 削除したいタイトルを titles 配列に入れて実行
+ */
+function deleteEventsByTitle() {
+  const titles = ["仕事", "休み"];  // ← 削除したいタイトルを指定
+  const config = getConfig();
+  const calendar = CalendarApp.getCalendarById(config.CALENDAR_ID);
+
+  // 検索範囲: 今日から前後3ヶ月
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 3, 0);
+
+  const events = calendar.getEvents(start, end);
+  let deleted = 0;
+
+  for (const event of events) {
+    if (titles.indexOf(event.getTitle()) !== -1) {
+      Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
+      event.deleteEvent();
+      deleted++;
+    }
+  }
+
+  Logger.log("完了: " + deleted + "件削除");
+}
+
+/**
  * 処理済みフラグをリセットする（再登録したい場合に使用）
  */
 function resetProcessedFlag() {
+  const config = getConfig();
   PropertiesService.getScriptProperties().deleteProperty(
-    CONFIG.LAST_PROCESSED_KEY
+    config.LAST_PROCESSED_KEY
   );
   Logger.log("処理済みフラグをリセットしました");
 }
@@ -174,7 +210,7 @@ function resetProcessedFlag() {
 /**
  * スクリプトプロパティを設定する（初回セットアップ用）
  * GASエディタから手動で1回実行する
- * 実行前に folderId を書き換えること
+ * 実行前に値を書き換えること
  */
 function setProperties() {
   const props = {
