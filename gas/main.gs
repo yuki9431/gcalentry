@@ -94,6 +94,7 @@ function registerEvents(config, entries) {
       const end = buildDateTime(entry.date, entry.endTime);
       const event = calendar.createEvent(title, start, end);
       event.setColor(CalendarApp.EventColor.BLUE);
+      Utilities.sleep(500);
     }
 
     Logger.log("登録: " + formatDate(entry.date) + " " + title);
@@ -134,6 +135,7 @@ function deleteExistingEventsForMonths(calendar, config, entries) {
         Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
         event.deleteEvent();
         deleted++;
+        Utilities.sleep(500);
       }
     }
   }
