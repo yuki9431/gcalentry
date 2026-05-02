@@ -44,7 +44,7 @@ function main() {
   );
 
   Logger.log(
-    "完了: " + result.created + "件登録, " + result.skipped + "件スキップ"
+    "完了: " + result.deleted + "件削除, " + result.created + "件登録, " + result.skipped + "件スキップ"
   );
 }
 
@@ -67,15 +67,18 @@ function getShiftFile(config) {
 
 /**
  * パース済みエントリをGoogle Calendarに登録する
- * 同じ日に同じタイトルのイベントが既にある場合はスキップ
+ * 同じ月の既存イベントを全削除してから再登録する
  * @param {Object} config
  * @param {Array} entries - parseShiftTextの戻り値
- * @returns {{created: number, skipped: number}}
+ * @returns {{created: number, deleted: number, skipped: number}}
  */
 function registerEvents(config, entries) {
   const calendar = CalendarApp.getCalendarById(config.CALENDAR_ID);
   let created = 0;
   let skipped = 0;
+
+  // エントリに含まれる月を特定して既存イベントを削除
+  const deleted = deleteExistingEventsForMonths(calendar, config, entries);
 
   for (const entry of entries) {
     // 休みはスキップ
@@ -85,13 +88,6 @@ function registerEvents(config, entries) {
     }
 
     const title = config.WORK_TITLE;
-
-    // 重複チェック
-    if (isDuplicate(calendar, entry, title)) {
-      Logger.log("スキップ（重複）: " + formatDate(entry.date) + " " + title);
-      skipped++;
-      continue;
-    }
 
     if (entry.type === "work") {
       const start = buildDateTime(entry.date, entry.startTime);
@@ -104,22 +100,51 @@ function registerEvents(config, entries) {
     created++;
   }
 
-  return { created: created, skipped: skipped };
+  return { created: created, deleted: deleted, skipped: skipped };
 }
 
 /**
- * 同じ日に同じタイトルのイベントが既に存在するかチェック
+ * エントリに含まれる月の既存イベント（WORK_TITLE）を全削除する
+ * @param {GoogleAppsScript.Calendar.Calendar} calendar
+ * @param {Object} config
+ * @param {Array} entries
+ * @returns {number} 削除件数
  */
-function isDuplicate(calendar, entry, title) {
-  const dayStart = new Date(entry.date);
-  const dayEnd = new Date(entry.date);
-  dayEnd.setDate(dayEnd.getDate() + 1);
+function deleteExistingEventsForMonths(calendar, config, entries) {
+  // エントリから対象月を収集（重複排除）
+  const months = {};
+  for (const entry of entries) {
+    const key = entry.date.getFullYear() + "-" + entry.date.getMonth();
+    if (!months[key]) {
+      months[key] = { year: entry.date.getFullYear(), month: entry.date.getMonth() };
+    }
+  }
 
-  const existingEvents = calendar.getEvents(dayStart, dayEnd);
-  return existingEvents.some(function (e) {
-    return e.getTitle() === title;
-  });
+  let deleted = 0;
+  const title = config.WORK_TITLE;
+
+  for (const key in months) {
+    const m = months[key];
+    const start = new Date(m.year, m.month, 1);
+    const end = new Date(m.year, m.month + 1, 0, 23, 59, 59);
+
+    const events = calendar.getEvents(start, end);
+    for (const event of events) {
+      if (event.getTitle() === title) {
+        Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
+        event.deleteEvent();
+        deleted++;
+      }
+    }
+  }
+
+  if (deleted > 0) {
+    Logger.log("既存イベント " + deleted + "件を削除しました");
+  }
+
+  return deleted;
 }
+
 
 /**
  * 日付と時刻文字列からDateオブジェクトを生成
@@ -173,7 +198,7 @@ function setupTrigger() {
  * 削除したいタイトルを titles 配列に入れて実行
  */
 function deleteEventsByTitle() {
-  const titles = ["仕事", "休み"];  // ← 削除したいタイトルを指定
+  const titles = ["仕事"];  // ← 削除したいタイトルを指定
   const config = getConfig();
   const calendar = CalendarApp.getCalendarById(config.CALENDAR_ID);
 
@@ -216,7 +241,6 @@ function setProperties() {
   const props = {
     SHIFT_FOLDER_ID: "ここにフォルダIDを貼り付け",
     WORK_TITLE: "ここに勤務時のタイトル",
-    HOLIDAY_TITLE: "ここに休み時のタイトル",
     // CALENDAR_ID: "primary",  // 変更する場合はコメント解除
   };
 

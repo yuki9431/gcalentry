@@ -16,7 +16,6 @@ function getConfig() {
 
     // イベントタイトル
     WORK_TITLE: props.getProperty("WORK_TITLE") || "仕事",
-    HOLIDAY_TITLE: props.getProperty("HOLIDAY_TITLE") || "休み",
 
     // 休みとして扱うキーワード
     HOLIDAY_KEYWORDS: ["法定休", "シフト休"],
