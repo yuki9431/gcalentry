@@ -17,7 +17,10 @@ function getConfig() {
     // LINE Messaging API のチャネルアクセストークン
     LINE_CHANNEL_ACCESS_TOKEN: props.getProperty("LINE_CHANNEL_ACCESS_TOKEN") || "",
 
-    // シフト登録を許可する LINE ユーザーID（未設定なら全員拒否）
-    LINE_ALLOWED_USER_ID: props.getProperty("LINE_ALLOWED_USER_ID") || "",
+    // シフト登録を許可する LINE ユーザーID（カンマ区切りで複数可。未設定なら全員拒否）
+    LINE_ALLOWED_USER_IDS: (props.getProperty("LINE_ALLOWED_USER_ID") || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => id),
   };
 }

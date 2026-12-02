@@ -168,7 +168,7 @@ function setProperties() {
     WORK_TITLE: "ここに勤務時のタイトル",
     // 下の2つは値を書き換えてからコメント解除（再実行で設定済みの値を上書きしないため）
     // LINE_CHANNEL_ACCESS_TOKEN: "ここにチャネルアクセストークン",
-    // LINE_ALLOWED_USER_ID: "ここに自分のLINEユーザーID",
+    // LINE_ALLOWED_USER_ID: "ここに自分のLINEユーザーID",  // カンマ区切りで複数可
     // CALENDAR_ID: "primary",  // 変更する場合はコメント解除
   };
 

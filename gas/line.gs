@@ -32,7 +32,7 @@ function handleLineEvent(config, event) {
   if (!event.source || event.source.type !== "user") return;
 
   const userId = event.source.userId;
-  if (!config.LINE_ALLOWED_USER_ID || userId !== config.LINE_ALLOWED_USER_ID) {
+  if (config.LINE_ALLOWED_USER_IDS.indexOf(userId) === -1) {
     console.log("許可されていないユーザーのメッセージを無視しました: " + userId);
     return;
   }

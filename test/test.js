@@ -127,6 +127,24 @@ const tests = {
     assertEq(fetched.length, 0);
   },
 
+  "Webhook: カンマ区切りで複数ユーザーを許可し、返信は送信者に届く"() {
+    reset(Object.assign({}, BASE_PROPS, { LINE_ALLOWED_USER_ID: " Uother , " + USER + " ," }));
+    webhook([textEvent(USER, SHIFT_TEXT), textEvent("Uother", SHIFT_TEXT)]);
+    assertEq(created.length, 4);
+    assertEq(fetched.length, 2);
+    webhook([textEvent("Ustranger", SHIFT_TEXT)]);
+    assertEq(created.length, 4);
+  },
+
+  "Webhook: 許可リストの空要素で userId 無しのイベントが通らない"() {
+    reset(Object.assign({}, BASE_PROPS, { LINE_ALLOWED_USER_ID: "," }));
+    const ev = textEvent(USER, SHIFT_TEXT);
+    delete ev.source.userId;
+    webhook([ev, textEvent("", SHIFT_TEXT)]);
+    assertEq(created.length, 0);
+    assertEq(fetched.length, 0);
+  },
+
   "Webhook: 許可ユーザー未設定なら全員拒否する"() {
     reset({ WORK_TITLE: "仕事", LINE_CHANNEL_ACCESS_TOKEN: "SECRET-XYZ" });
     webhook([textEvent(USER, SHIFT_TEXT)]);
