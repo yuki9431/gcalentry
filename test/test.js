@@ -19,7 +19,7 @@ var PropertiesService = {
     deleteProperty: (k) => { delete props[k]; },
   }),
 };
-var Logger = { log: (m) => logs.push(String(m)) };
+var console = { log: (m) => logs.push(String(m)) };
 var Utilities = { sleep: () => {} };
 var LockService = { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => { lockReleased++; } }) };
 var ContentService = { createTextOutput: (t) => ({ text: t }) };
@@ -178,6 +178,15 @@ const tests = {
     }
     assertEq(created.length, 2);
     assertEq(logs.some((l) => l === "LINE reply 通信エラー: DNS error"), true);
+  },
+
+  "checkLineToken: 応答コードをログに出し、トークンは出さない"() {
+    reset(BASE_PROPS);
+    fetchStatus = 401;
+    checkLineToken();
+    assertEq(fetched[0].url, "https://api.line.me/v2/bot/info");
+    assertEq(logs[0].indexOf("LINE トークン確認: 401"), 0);
+    assertEq(logs.some((l) => l.indexOf("SECRET-XYZ") !== -1), false);
   },
 
   "Webhook: グループ内の発言には反応しない"() {

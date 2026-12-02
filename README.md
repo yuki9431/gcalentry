@@ -70,6 +70,7 @@ CLAUDE.md        # 検証コマンドの定義
 | `doPost()` | LINE からの Webhook を受信 |
 | `handleLineEvent()` | 許可ユーザーの 1 対 1 トークだけ処理。受付を reply し、登録失敗時のみ push |
 | `sendLineMessage()` | reply / push API で送信。失敗はログに残す |
+| `checkLineToken()` | アクセストークンの有効性を確認（エディタから手動実行。200 なら有効） |
 
 ## セットアップ
 

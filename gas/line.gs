@@ -14,7 +14,7 @@ function doPost(e) {
     try {
       handleLineEvent(config, event);
     } catch (err) {
-      Logger.log("イベント処理エラー: " + err.stack);
+      console.log("イベント処理エラー: " + err.stack);
     }
   }
   return ContentService.createTextOutput("OK");
@@ -33,7 +33,7 @@ function handleLineEvent(config, event) {
 
   const userId = event.source.userId;
   if (!config.LINE_ALLOWED_USER_ID || userId !== config.LINE_ALLOWED_USER_ID) {
-    Logger.log("許可されていないユーザーのメッセージを無視しました: " + userId);
+    console.log("許可されていないユーザーのメッセージを無視しました: " + userId);
     return;
   }
 
@@ -52,9 +52,9 @@ function handleLineEvent(config, event) {
 
   try {
     const result = registerEventsWithLock(config, entries);
-    Logger.log("LINE 登録完了: " + result.deleted + "件削除, " + result.created + "件登録, " + result.skipped + "件スキップ");
+    console.log("LINE 登録完了: " + result.deleted + "件削除, " + result.created + "件登録, " + result.skipped + "件スキップ");
   } catch (err) {
-    Logger.log("登録エラー: " + err.stack);
+    console.log("登録エラー: " + err.stack);
     sendLineMessage(config, "push", { to: userId }, "登録に失敗しました: " + err.message);
   }
 }
@@ -79,10 +79,22 @@ function sendLineMessage(config, kind, target, text) {
     });
   } catch (err) {
     // muteHttpExceptions は通信自体の失敗（DNS・タイムアウト・クォータ）を抑えない
-    Logger.log("LINE " + kind + " 通信エラー: " + err.message);
+    console.log("LINE " + kind + " 通信エラー: " + err.message);
     return;
   }
   if (res.getResponseCode() !== 200) {
-    Logger.log("LINE " + kind + " 失敗: " + res.getResponseCode() + " " + res.getContentText());
+    console.log("LINE " + kind + " 失敗: " + res.getResponseCode() + " " + res.getContentText());
   }
+}
+
+/**
+ * チャネルアクセストークンが有効か確認する。GAS エディタから手動で実行する
+ */
+function checkLineToken() {
+  const config = getConfig();
+  const res = UrlFetchApp.fetch("https://api.line.me/v2/bot/info", {
+    headers: { Authorization: "Bearer " + config.LINE_CHANNEL_ACCESS_TOKEN },
+    muteHttpExceptions: true,
+  });
+  console.log("LINE トークン確認: " + res.getResponseCode() + " " + res.getContentText());
 }

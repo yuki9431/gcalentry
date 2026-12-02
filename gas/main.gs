@@ -48,7 +48,7 @@ function registerEvents(config, entries) {
     event.setColor(CalendarApp.EventColor.BLUE);
     Utilities.sleep(500);
 
-    Logger.log("登録: " + formatDate(entry.date) + " " + title);
+    console.log("登録: " + formatDate(entry.date) + " " + title);
     created++;
   }
 
@@ -86,7 +86,7 @@ function deleteExistingEventsForDates(calendar, config, entries) {
     const events = calendar.getEvents(start, end);
     for (const event of events) {
       if (event.getTitle() === title && dates[event.getStartTime().toDateString()]) {
-        Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
+        console.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
         event.deleteEvent();
         deleted++;
         Utilities.sleep(500);
@@ -95,7 +95,7 @@ function deleteExistingEventsForDates(calendar, config, entries) {
   }
 
   if (deleted > 0) {
-    Logger.log("既存イベント " + deleted + "件を削除しました");
+    console.log("既存イベント " + deleted + "件を削除しました");
   }
 
   return deleted;
@@ -149,13 +149,13 @@ function deleteEventsByTitle() {
 
   for (const event of events) {
     if (titles.indexOf(event.getTitle()) !== -1) {
-      Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
+      console.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
       event.deleteEvent();
       deleted++;
     }
   }
 
-  Logger.log("完了: " + deleted + "件削除");
+  console.log("完了: " + deleted + "件削除");
 }
 
 /**
@@ -176,5 +176,5 @@ function setProperties() {
   for (const key in props) {
     scriptProps.setProperty(key, props[key]);
   }
-  Logger.log("スクリプトプロパティを設定しました: " + Object.keys(props).join(", "));
+  console.log("スクリプトプロパティを設定しました: " + Object.keys(props).join(", "));
 }

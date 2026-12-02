@@ -55,7 +55,7 @@ function parseShiftText(text) {
     const otherMatch = trimmed.match(otherPattern);
     if (otherMatch) {
       // 書式違いの勤務行がここに来ると削除だけされるため、確認できるよう残す
-      Logger.log("勤務なしとして扱う行: " + trimmed);
+      console.log("勤務なしとして扱う行: " + trimmed);
       entries.push({
         date: new Date(year, parseInt(otherMatch[1], 10) - 1, parseInt(otherMatch[2], 10)),
         type: "other",
