@@ -20,7 +20,7 @@ function parseShiftText(text) {
       ")"
   );
   // 勤務でも休みでもない日付行（有休など）。その日の既存勤務を消すために拾う
-  const otherPattern = /(\d{2})\/(\d{2})\s*\([日月火水木金土]\)/;
+  const otherPattern = /^(\d{2})\/(\d{2})\s*\([日月火水木金土]\)/;
 
   for (const line of lines) {
     const trimmed = line.trim();

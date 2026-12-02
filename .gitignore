@@ -1,3 +1,6 @@
 .clasp.json
 node_modules/
 .deploy.env
+.clasprc.json
+client_secret*.json
+creds.json

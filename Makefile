@@ -10,8 +10,8 @@ test:
 	$(JSC) gas/config.gs gas/parser.gs gas/main.gs gas/line.gs test/test.js
 
 # lockfile の integrity と一致する依存だけを入れる
-node_modules/.package-lock.json: package-lock.json
-	npm ci
+node_modules/.package-lock.json: package.json package-lock.json
+	npm ci --include=dev
 
 package-lock.json:
 	@echo "package-lock.json がありません。初回だけ npm install で生成してコミットしてください"; exit 1

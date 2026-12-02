@@ -81,6 +81,11 @@ const tests = {
     assertEq(entries[3].type, "other");
   },
 
+  "パーサー: 行の途中にある日付は勤務なしとして拾わない"() {
+    reset(BASE_PROPS);
+    assertEq(parseShiftText("【" + MM + "/01 (日)〜" + MM + "/28 (土)】\n変更: " + MM + "/01 (日)").length, 0);
+  },
+
   "Webhook: 許可ユーザーのシフトを受付返信してから登録する"() {
     reset(BASE_PROPS);
     const res = webhook([textEvent(USER, SHIFT_TEXT)]);

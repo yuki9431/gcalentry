@@ -166,7 +166,7 @@ function deleteEventsByTitle() {
 function setProperties() {
   const props = {
     WORK_TITLE: "ここに勤務時のタイトル",
-    // 下の2つは値を書き換えてからコメント解除（プレースホルダのまま入れると認可が素通りする）
+    // 下の2つは値を書き換えてからコメント解除（再実行で設定済みの値を上書きしないため）
     // LINE_CHANNEL_ACCESS_TOKEN: "ここにチャネルアクセストークン",
     // LINE_ALLOWED_USER_ID: "ここに自分のLINEユーザーID",
     // CALENDAR_ID: "primary",  // 変更する場合はコメント解除

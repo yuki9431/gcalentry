@@ -39,7 +39,9 @@ gas/
 └── appsscript.json  # GAS マニフェスト（タイムゾーン・ウェブアプリ設定）
 test/
 └── test.js      # GAS API をスタブ化したテスト（make test）
-package.json / package-lock.json  # clasp を digest 固定で入れる（make deploy）
+Makefile         # make test / make deploy
+package.json / package-lock.json / .npmrc  # clasp を digest 固定で入れる（make deploy）
+CLAUDE.md        # 検証コマンドの定義
 ```
 
 ### config.gs — 設定値の管理
@@ -119,12 +121,14 @@ GAS エディタ → 「プロジェクトの設定」→「スクリプト プ�
 注意:
 - GAS はリクエストヘッダを読めないため LINE の署名検証ができない。代わりに `LINE_ALLOWED_USER_ID` 以外からのメッセージは無視する（未設定なら全員無視）。Webhook URL は他人に教えないこと
 - Webhook の「検証」ボタンは GAS のリダイレクト仕様でエラー表示になることがある。実際にメッセージを送って動作を確認する
+- 同じ理由で LINE からは応答失敗に見えるため、「Webhookの再送」はオフのままにする（オンだと同じメッセージが繰り返し処理される）
+- デプロイ ID は Webhook URL の一部なので `.deploy.env` ごと秘密として扱う
 
 ### 旧バージョン（Drive 経由）からの移行
 
 1. GAS エディタ左の「トリガー」から `main` の時間主導トリガーを削除（残すと `main` が見つからず5分おきにエラーになる）
 2. スクリプトプロパティの `SHIFT_FOLDER_ID` と `lastProcessedTime` を削除
-3. 既存プロジェクトのスクリプト ID で上の 1〜4 を実施（外部リクエストの権限が追加で必要になるため、承認を求められたら許可する）
+3. プロジェクトは新規作成せず、既存のスクリプト ID で上の「1」の 2 以降〜「4」を実施（外部リクエストの権限が追加で必要になるため、承認を求められたら許可する）
 4. 不要になった Drive の `shift.txt` は削除してよい
 
 ## 使い方
@@ -156,6 +160,7 @@ make deploy   # テスト → clasp push → 既存デプロイを新バージ�
 
 clasp は `package-lock.json` の integrity（sha512）と一致するものだけを `npm ci` で入れる。
 `.npmrc` で install スクリプトの実行を無効にしている。clasp を更新するときは `npm install --save-exact @google/clasp@<版>` で lockfile ごと更新してコミットする。
+`make deploy` のたびに GAS のバージョンが1つ増える（上限 200）。上限に近づいたら GAS エディタで古いバージョンを削除する。
 
 ## 注意事項
 
