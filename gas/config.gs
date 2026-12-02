@@ -5,12 +5,6 @@
 function getConfig() {
   const props = PropertiesService.getScriptProperties();
   return {
-    // Google Drive上のシフトファイル名
-    SHIFT_FILE_NAME: "shift.txt",
-
-    // Google Drive上のシフトファイルを置くフォルダID
-    SHIFT_FOLDER_ID: props.getProperty("SHIFT_FOLDER_ID") || "",
-
     // Google Calendar のカレンダーID
     CALENDAR_ID: props.getProperty("CALENDAR_ID") || "primary",
 
@@ -20,7 +14,13 @@ function getConfig() {
     // 休みとして扱うキーワード
     HOLIDAY_KEYWORDS: ["法定休", "シフト休"],
 
-    // 処理済みの最終更新日時を保存するプロパティキー
-    LAST_PROCESSED_KEY: "lastProcessedTime",
+    // LINE Messaging API のチャネルアクセストークン
+    LINE_CHANNEL_ACCESS_TOKEN: props.getProperty("LINE_CHANNEL_ACCESS_TOKEN") || "",
+
+    // シフト登録を許可する LINE ユーザーID（カンマ区切りで複数可。未設定なら全員拒否）
+    LINE_ALLOWED_USER_IDS: (props.getProperty("LINE_ALLOWED_USER_ID") || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => id),
   };
 }

@@ -1,73 +1,27 @@
 // ==================================================
-// メイン処理（Drive監視 + Calendar登録）
+// カレンダー登録 + ユーティリティ
 // ==================================================
 
 /**
- * メイン関数: Google Driveのシフトファイルを読み取り、Google Calendarに登録する
- * GASトリガーから定期実行される
- */
-function main() {
-  const config = getConfig();
-  const file = getShiftFile(config);
-  if (!file) {
-    Logger.log("シフトファイルが見つかりません: " + config.SHIFT_FILE_NAME);
-    return;
-  }
-
-  // ファイルの最終更新日時をチェック
-  const lastUpdated = file.getLastUpdated().getTime().toString();
-  const lastProcessed = PropertiesService.getScriptProperties().getProperty(
-    config.LAST_PROCESSED_KEY
-  );
-
-  if (lastUpdated === lastProcessed) {
-    Logger.log("ファイルに変更なし。スキップします。");
-    return;
-  }
-
-  // テキストを読み取り・パース
-  const text = file.getBlob().getDataAsString("UTF-8");
-  const entries = parseShiftText(text);
-
-  if (entries.length === 0) {
-    Logger.log("パース結果が空です。テキストを確認してください。");
-    return;
-  }
-
-  // カレンダーに登録
-  const result = registerEvents(config, entries);
-
-  // 処理済みとしてマーク
-  PropertiesService.getScriptProperties().setProperty(
-    config.LAST_PROCESSED_KEY,
-    lastUpdated
-  );
-
-  Logger.log(
-    "完了: " + result.deleted + "件削除, " + result.created + "件登録, " + result.skipped + "件スキップ"
-  );
-}
-
-/**
- * Google Driveからシフトファイルを取得する
+ * registerEvents を排他ロック付きで実行する
  * @param {Object} config
- * @returns {GoogleAppsScript.Drive.File|null}
+ * @param {Array} entries
+ * @returns {{created: number, deleted: number, skipped: number}}
  */
-function getShiftFile(config) {
-  if (config.SHIFT_FOLDER_ID) {
-    const folder = DriveApp.getFolderById(config.SHIFT_FOLDER_ID);
-    const files = folder.getFilesByName(config.SHIFT_FILE_NAME);
-    return files.hasNext() ? files.next() : null;
+function registerEventsWithLock(config, entries) {
+  // Webhook が同時に走ると削除→登録が交錯して重複するため直列化する
+  const lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    return registerEvents(config, entries);
+  } finally {
+    lock.releaseLock();
   }
-
-  // フォルダID未設定の場合はDrive全体から検索
-  const files = DriveApp.getFilesByName(config.SHIFT_FILE_NAME);
-  return files.hasNext() ? files.next() : null;
 }
 
 /**
  * パース済みエントリをGoogle Calendarに登録する
- * 同じ月の既存イベントを全削除してから再登録する
+ * エントリの日付にある既存イベントを削除してから再登録する
  * @param {Object} config
  * @param {Array} entries - parseShiftTextの戻り値
  * @returns {{created: number, deleted: number, skipped: number}}
@@ -77,27 +31,24 @@ function registerEvents(config, entries) {
   let created = 0;
   let skipped = 0;
 
-  // エントリに含まれる月を特定して既存イベントを削除
-  const deleted = deleteExistingEventsForMonths(calendar, config, entries);
+  const deleted = deleteExistingEventsForDates(calendar, config, entries);
 
   for (const entry of entries) {
-    // 休みはスキップ
-    if (entry.type === "holiday") {
+    // 勤務以外（休み・その他）は登録しない
+    if (entry.type !== "work") {
       skipped++;
       continue;
     }
 
     const title = config.WORK_TITLE;
 
-    if (entry.type === "work") {
-      const start = buildDateTime(entry.date, entry.startTime);
-      const end = buildDateTime(entry.date, entry.endTime);
-      const event = calendar.createEvent(title, start, end);
-      event.setColor(CalendarApp.EventColor.BLUE);
-      Utilities.sleep(500);
-    }
+    const start = buildDateTime(entry.date, entry.startTime);
+    const end = buildDateTime(entry.date, entry.endTime);
+    const event = calendar.createEvent(title, start, end);
+    event.setColor(CalendarApp.EventColor.BLUE);
+    Utilities.sleep(500);
 
-    Logger.log("登録: " + formatDate(entry.date) + " " + title);
+    console.log("登録: " + formatDate(entry.date) + " " + title);
     created++;
   }
 
@@ -105,16 +56,19 @@ function registerEvents(config, entries) {
 }
 
 /**
- * エントリに含まれる月の既存イベント（WORK_TITLE）を全削除する
+ * エントリの日付（勤務以外も含む）にある既存イベント（WORK_TITLE）を削除する
+ * 一部の日だけ送られても、それ以外の日の予定は消さない
  * @param {GoogleAppsScript.Calendar.Calendar} calendar
  * @param {Object} config
  * @param {Array} entries
  * @returns {number} 削除件数
  */
-function deleteExistingEventsForMonths(calendar, config, entries) {
-  // エントリから対象月を収集（重複排除）
+function deleteExistingEventsForDates(calendar, config, entries) {
+  // 対象日と、まとめて取得するための対象月を収集（重複排除）
+  const dates = {};
   const months = {};
   for (const entry of entries) {
+    dates[entry.date.toDateString()] = true;
     const key = entry.date.getFullYear() + "-" + entry.date.getMonth();
     if (!months[key]) {
       months[key] = { year: entry.date.getFullYear(), month: entry.date.getMonth() };
@@ -131,8 +85,8 @@ function deleteExistingEventsForMonths(calendar, config, entries) {
 
     const events = calendar.getEvents(start, end);
     for (const event of events) {
-      if (event.getTitle() === title) {
-        Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
+      if (event.getTitle() === title && dates[event.getStartTime().toDateString()]) {
+        console.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
         event.deleteEvent();
         deleted++;
         Utilities.sleep(500);
@@ -141,7 +95,7 @@ function deleteExistingEventsForMonths(calendar, config, entries) {
   }
 
   if (deleted > 0) {
-    Logger.log("既存イベント " + deleted + "件を削除しました");
+    console.log("既存イベント " + deleted + "件を削除しました");
   }
 
   return deleted;
@@ -177,25 +131,6 @@ function formatDate(date) {
 // ==================================================
 
 /**
- * 初回セットアップ: 5分おきのトリガーを設定する
- * GASエディタから手動で1回実行する
- */
-function setupTrigger() {
-  // 既存トリガーを削除
-  const triggers = ScriptApp.getProjectTriggers();
-  for (const trigger of triggers) {
-    if (trigger.getHandlerFunction() === "main") {
-      ScriptApp.deleteTrigger(trigger);
-    }
-  }
-
-  // 5分おきに実行
-  ScriptApp.newTrigger("main").timeBased().everyMinutes(5).create();
-
-  Logger.log("トリガーを設定しました（5分おき）");
-}
-
-/**
  * 指定タイトルのイベントを一括削除する
  * 削除したいタイトルを titles 配列に入れて実行
  */
@@ -214,24 +149,13 @@ function deleteEventsByTitle() {
 
   for (const event of events) {
     if (titles.indexOf(event.getTitle()) !== -1) {
-      Logger.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
+      console.log("削除: " + formatDate(event.getStartTime()) + " " + event.getTitle());
       event.deleteEvent();
       deleted++;
     }
   }
 
-  Logger.log("完了: " + deleted + "件削除");
-}
-
-/**
- * 処理済みフラグをリセットする（再登録したい場合に使用）
- */
-function resetProcessedFlag() {
-  const config = getConfig();
-  PropertiesService.getScriptProperties().deleteProperty(
-    config.LAST_PROCESSED_KEY
-  );
-  Logger.log("処理済みフラグをリセットしました");
+  console.log("完了: " + deleted + "件削除");
 }
 
 /**
@@ -241,8 +165,10 @@ function resetProcessedFlag() {
  */
 function setProperties() {
   const props = {
-    SHIFT_FOLDER_ID: "ここにフォルダIDを貼り付け",
     WORK_TITLE: "ここに勤務時のタイトル",
+    // 下の2つは値を書き換えてからコメント解除（再実行で設定済みの値を上書きしないため）
+    // LINE_CHANNEL_ACCESS_TOKEN: "ここにチャネルアクセストークン",
+    // LINE_ALLOWED_USER_ID: "ここに自分のLINEユーザーID",  // カンマ区切りで複数可
     // CALENDAR_ID: "primary",  // 変更する場合はコメント解除
   };
 
@@ -250,5 +176,5 @@ function setProperties() {
   for (const key in props) {
     scriptProps.setProperty(key, props[key]);
   }
-  Logger.log("スクリプトプロパティを設定しました: " + JSON.stringify(props));
+  console.log("スクリプトプロパティを設定しました: " + Object.keys(props).join(", "));
 }

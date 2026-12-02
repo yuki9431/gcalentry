@@ -5,7 +5,7 @@
 /**
  * シフトテキストをパースして構造化データに変換する
  * @param {string} text - シフトテキスト全文
- * @returns {Array<{date: Date, type: string, startTime: string|null, endTime: string|null}>}
+ * @returns {Array<{date: Date, type: string, startTime: string|null, endTime: string|null}>} type は work / holiday / other
  */
 function parseShiftText(text) {
   const config = getConfig();
@@ -19,6 +19,8 @@ function parseShiftText(text) {
       config.HOLIDAY_KEYWORDS.join("|") +
       ")"
   );
+  // 勤務でも休みでもない日付行（有休など）。その日の既存勤務を消すために拾う
+  const otherPattern = /^(\d{2})\/(\d{2})\s*\([日月火水木金土]\)/;
 
   for (const line of lines) {
     const trimmed = line.trim();
@@ -44,6 +46,19 @@ function parseShiftText(text) {
       entries.push({
         date: new Date(year, month - 1, day),
         type: "holiday",
+        startTime: null,
+        endTime: null,
+      });
+      continue;
+    }
+
+    const otherMatch = trimmed.match(otherPattern);
+    if (otherMatch) {
+      // 書式違いの勤務行がここに来ると削除だけされるため、確認できるよう残す
+      console.log("勤務なしとして扱う行: " + trimmed);
+      entries.push({
+        date: new Date(year, parseInt(otherMatch[1], 10) - 1, parseInt(otherMatch[2], 10)),
+        type: "other",
         startTime: null,
         endTime: null,
       });
