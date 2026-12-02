@@ -81,7 +81,7 @@ CLAUDE.md        # 検証コマンドの定義
 4. Node.js 22 以上を入れ、リポジトリ直下で以下を実行
 
 ```sh
-npm install                    # 初回のみ。生成された package-lock.json はコミットする
+npm ci                         # package-lock.json の integrity と一致する clasp だけを入れる
 ./node_modules/.bin/clasp login
 echo '{"scriptId":"<スクリプトID>","rootDir":"gas"}' > .clasp.json
 ./node_modules/.bin/clasp push --force
